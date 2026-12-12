@@ -1,0 +1,3 @@
+output "PNP(BNQ) BenQ GW2490C EM61T0082204U" {
+    mode "1920x1080@120.000"
+}

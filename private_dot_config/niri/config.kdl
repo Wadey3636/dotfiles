@@ -6,6 +6,7 @@ include "./options/gestures.kdl"
 include "./options/layout.kdl"
 include "./options/miscellaneous.kdl"
 include "./options/rules.kdl"
+include "./options/displays.kdl"
 
 include "./noctalia.kdl"
 

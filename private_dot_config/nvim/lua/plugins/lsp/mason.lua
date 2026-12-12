@@ -10,7 +10,6 @@ return {
             "lua_ls",
             "ols",
             "zls",
-            "cls",
             "clangd"
         },
         automatic_enable = {

@@ -24,7 +24,8 @@ vim.o.foldlevel = 99
 vim.o.foldlevelstart = 99
 vim.o.foldmethod = "expr"
 vim.o.foldexpr = "v:lua.vim.lsp.foldexpr()"
-
+-- vim.opt.spell = true
+-- vim.opt.spelling = "en_us"
 require("plugins.load_plugins")
 
 require("config.binds")

@@ -1,0 +1,4 @@
+# Copy into ~/.config/noctalia/planner.toml (any *.toml there is loaded).
+[theme.templates.user.planner]
+input_path = "$XDG_CONFIG_HOME/noctalia/templates/planner-colors.toml"
+output_path = "$XDG_CONFIG_HOME/planner/noctalia-colors.toml"

@@ -1,0 +1,19 @@
+# Planner settings. Edit in Planner (Settings) or by hand.
+format = "planner-settings"
+version = 1
+
+[colors]
+scheme = "custom"
+file = "/home/felix/.config/planner/noctalia-colors.toml"
+
+[input]
+scroll_speed = 100
+touchpad_speed = 500
+
+[vim]
+enabled = true
+relative_numbers = true
+leave_insert = "jk"
+
+[debug]
+fps = false
