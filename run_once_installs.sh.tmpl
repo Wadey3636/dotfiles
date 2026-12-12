@@ -1,0 +1,77 @@
+#!/bin/bash
+# Run through chezmoi so the source-directory template is resolved.
+set -euo pipefail
+
+if (( EUID == 0 )); then
+    printf 'Run this bootstrap as your regular user, not root.\n' >&2
+    exit 1
+fi
+
+scripts_dir='{{ joinPath .chezmoi.sourceDir "scripts" | replace "'" "'\\''" }}'
+for helper in install_paru.sh install_zsh.sh; do
+    if [[ ! -r "$scripts_dir/$helper" ]]; then
+        printf 'Missing bootstrap helper: %s\n' "$scripts_dir/$helper" >&2
+        exit 1
+    fi
+done
+
+if [[ ${DOTFILES_BOOTSTRAP_CONFIRM:-} != yes ]]; then
+    if [[ ! -t 0 ]]; then
+        printf 'Bootstrap requires confirmation. Review it, then rerun with DOTFILES_BOOTSTRAP_CONFIRM=yes.\n' >&2
+        exit 1
+    fi
+    printf 'This upgrades Arch packages, installs applications, builds AUR packages, and configures your user session.\n'
+    read -r -p 'Continue? Type yes: ' answer
+    if [[ "$answer" != yes ]]; then
+        printf 'Bootstrap canceled; no system changes made.\n' >&2
+        exit 1
+    fi
+fi
+
+# Upgrade and install in one transaction; do not perform a partial upgrade or
+# edit pacman.conf. Enable any additional repositories manually if required.
+sudo pacman -Syu --needed \
+    git base-devel rustup zsh zoxide curl unzip niri \
+    ttf-jetbrains-mono-nerd kitty seahorse xwayland-satellite fzf btop \
+    fastfetch ripgrep tmux adw-gtk-theme papirus-icon-theme neovim wl-clipboard \
+    yazi jq poppler fd resvg imagemagick tree-sitter-cli gnome-keyring noctalia
+
+rustup toolchain install stable --profile minimal
+rustup component add --toolchain stable rust-analyzer
+bash "$scripts_dir/install_paru.sh"
+bash "$scripts_dir/install_zsh.sh"
+
+# AUR PKGBUILDs execute code as your user. Keep paru's review/confirmation prompts.
+# Do not remove existing applications or replace core GTK libraries automatically.
+paru -S --needed vesktop 1password spicetify zen-browser-bin spotify
+
+if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
+    schemas=$(gsettings list-schemas)
+    if grep -Fxq org.gnome.desktop.interface <<< "$schemas"; then
+        gsettings set org.gnome.desktop.interface gtk-theme adw-gtk3
+        gsettings set org.gnome.desktop.interface icon-theme Papirus
+    else
+        printf 'Skipping GTK preferences: GNOME interface schema is unavailable.\n' >&2
+    fi
+    if systemctl --user cat gcr-ssh-agent.socket >/dev/null 2>&1; then
+        systemctl --user enable --now gcr-ssh-agent.socket
+    else
+        printf 'Skipping SSH agent: gcr-ssh-agent.socket is unavailable in this user session.\n' >&2
+    fi
+else
+    printf 'No D-Bus session: GTK preferences and SSH-agent activation were skipped.\n' >&2
+fi
+
+# Package hooks maintain icon caches; a bare gtk4-update-icon-cache is invalid.
+tpm_dir="$HOME/.tmux/plugins/tpm"
+if [[ -e "$tpm_dir" || -L "$tpm_dir" ]]; then
+    if [[ ! -d "$tpm_dir" || ! -e "$tpm_dir/.git" ]]; then
+        printf 'Refusing to overwrite existing non-Git TPM path: %s\n' "$tpm_dir" >&2
+        exit 1
+    fi
+else
+    mkdir -p -- "$(dirname -- "$tpm_dir")"
+    git clone -- https://github.com/tmux-plugins/tpm "$tpm_dir"
+fi
+
+printf 'Bootstrap complete. Optional SDDM themes and core-library replacements require separate manual review.\n'

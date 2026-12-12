@@ -1,1 +1,6 @@
 lazy_lock.json
+# Repository documentation and offline tests are not home-directory dotfiles.
+README.md
+LICENSE
+tests
+tests/**
