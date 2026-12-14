@@ -1,0 +1,9 @@
+{{- $homeURI := printf "file://%s" (.chezmoi.homeDir | urlquery | replace "%2F" "/" | replace "+" "%20") -}}
+{{ $homeURI }}/School%20Projects School Projects
+{{ $homeURI }}/Research Research
+{{ $homeURI }}/Desktop Desktop
+{{ $homeURI }}/Downloads Downloads
+{{ $homeURI }}/Documents Documents
+{{ $homeURI }}/Projects Projects
+{{ $homeURI }}/Pictures Pictures
+{{ $homeURI }}/Videos Videos

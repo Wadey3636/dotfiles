@@ -357,7 +357,7 @@
         "animationDisabled": false,
         "animationSpeed": 1,
         "autoStartAuth": false,
-        "avatarImage": "/home/wadey/.face",
+        "avatarImage": {{ joinPath .chezmoi.homeDir ".face" | toJson }},
         "boxRadiusRatio": 1,
         "clockFormat": "hh\\nmm",
         "clockStyle": "custom",
@@ -688,7 +688,7 @@
     },
     "wallpaper": {
         "automationEnabled": false,
-        "directory": "/home/wadey/Pictures/Wallpapers",
+        "directory": {{ joinPath .chezmoi.homeDir "Pictures/Wallpapers" | toJson }},
         "enableMultiMonitorDirectories": false,
         "enabled": true,
         "favorites": [
@@ -703,7 +703,7 @@
                     "#5e81ac",
                     "#bf616a"
                 ],
-                "path": "/home/wadey/Pictures/Wallpapers/nord-street.png",
+                "path": {{ joinPath .chezmoi.homeDir "Pictures/Wallpapers/nord-street.png" | toJson }},
                 "useWallpaperColors": false
             }
         ],

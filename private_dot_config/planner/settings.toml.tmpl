@@ -4,7 +4,7 @@ version = 1
 
 [colors]
 scheme = "custom"
-file = "/home/felix/.config/planner/noctalia-colors.toml"
+file = {{ joinPath .chezmoi.homeDir ".config/planner/noctalia-colors.toml" | toJson }}
 
 [input]
 scroll_speed = 100

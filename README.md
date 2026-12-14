@@ -3,7 +3,9 @@
 Arch Linux desktop configuration managed by chezmoi. Configuration contains
 machine-specific display settings and absolute paths; review it before applying
 it on another machine. Planner AI-access permissions and application data are
-not tracked.
+not tracked. Active GTK bookmark/customization paths, Noctalia avatar/wallpaper
+paths, and the Planner color-file path are rendered from the user's home directory.
+Monitor selection and some commented examples remain machine-specific.
 
 ## Configuration-only updates
 
@@ -181,7 +183,7 @@ Restart Pi afterward to load the restored configuration.
 
 ## Offline verification
 
-Requires Python 3, Bash, standard Linux file utilities, and chezmoi (for template
+Requires Python 3.11+ (for `tomllib`), Bash, standard Linux file utilities, and chezmoi (for template
 rendering). No additional Python packages are needed:
 
 ```sh
@@ -198,6 +200,10 @@ default, stable toolchain inheritance by later AUR builds, broken/missing Paru
 binaries, and real Zsh startup with a scratch HOME (when Zsh is installed).
 They refuse real system writes;
 the installer suite skips when run as root because the installers reject root.
+
+The complete configuration is also applied and verified in a scratch home;
+rendered JSON/TOML files are parsed, home-relative paths and bookmark URI encoding
+are checked, and Niri validates its rendered configuration when available.
 
 Pi checks enforce the reviewed file list, local-only model endpoints and dummy
 credentials, credential-pattern exclusions, Git ignore safeguards, and a scratch
