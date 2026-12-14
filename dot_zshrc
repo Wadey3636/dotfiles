@@ -2,7 +2,16 @@
 # Initialization code that may require console input (password prompts, [y/n]
 # confirmations, etc.) must go above this block; everything else may go below.
 
-fastfetch
+# Configure command lookup before running any startup programs. Zsh's tied
+# path/PATH array keeps repeat sourcing from accumulating duplicate entries.
+typeset -U path PATH
+export BUN_INSTALL="$HOME/.bun"
+path=("$HOME/.local/bin" "$HOME/.pi/agent/bin" "$HOME/.cargo/bin"
+      "$BUN_INSTALL/bin" $path "$HOME/.lmstudio/bin" "$HOME/.caveman/cli/bin")
+export PATH
+
+[[ ! -r "$HOME/.local/bin/env" ]] || source "$HOME/.local/bin/env"
+(( $+commands[fastfetch] )) && fastfetch
 
 if [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
   source "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh"
@@ -10,23 +19,27 @@ fi
 
 ZINIT_HOME="${XDG_DATA_HOME:-${HOME}/.local/share}/zinit/zinit.git"
 
-[ ! -d $ZINIT_HOME ] && mkdir -p "$(dirname $ZINIT_HOME)"
-[ ! -d $ZINIT_HOME/.git ] && git clone https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+if [[ ! -e "$ZINIT_HOME" ]] && (( $+commands[git] )); then
+  mkdir -p -- "${ZINIT_HOME:h}" &&
+    git clone -- https://github.com/zdharma-continuum/zinit.git "$ZINIT_HOME"
+fi
 
-source "${ZINIT_HOME}/zinit.zsh"
+# Offline/failed plugin downloads must not break the rest of shell startup.
+if [[ -r "$ZINIT_HOME/zinit.zsh" ]]; then
+  source "$ZINIT_HOME/zinit.zsh"
 
-zinit ice depth=1; zinit light romkatv/powerlevel10k
-zinit light zsh-users/zsh-syntax-highlighting
-zinit light zsh-users/zsh-completions
-zinit light zsh-users/zsh-autosuggestions
-zinit light Aloxaf/fzf-tab
+  zinit ice depth=1; zinit light romkatv/powerlevel10k
+  zinit light zsh-users/zsh-syntax-highlighting
+  zinit light zsh-users/zsh-completions
+  zinit light zsh-users/zsh-autosuggestions
+  zinit light Aloxaf/fzf-tab
 
-#snippets
-zinit snippet OMZP::command-not-found
+  zinit snippet OMZP::command-not-found
+fi
 
 autoload -U compinit && compinit
 
-zinit cdreplay -q
+(( $+functions[zinit] )) && zinit cdreplay -q
 
 # bindkey -e
 bindkey -v
@@ -88,29 +101,8 @@ alias matugen='matugen --mode dark'
 # To customize prompt, run `p10k configure` or edit ~/.p10k.zsh.
 [[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh
 
-eval "$(zoxide init zsh)"
-eval "$(fzf --zsh)"
+(( $+commands[zoxide] )) && eval "$(zoxide init zsh)"
+(( $+commands[fzf] )) && eval "$(fzf --zsh)"
 
-# bun completions
-[ -s "/home/wadey/.bun/_bun" ] && source "/home/wadey/.bun/_bun"
-
-# bun
-export BUN_INSTALL="$HOME/.bun"
-export PATH="$BUN_INSTALL/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
-export PATH="$HOME/.local/bin:$PATH"
-
-# Pi
-export PATH="/home/felix/.pi/agent/bin:$PATH"
-
-# Added by LM Studio CLI (lms)
-export PATH="$PATH:/home/felix/.lmstudio/bin"
-# End of LM Studio CLI section
-
-export PATH="$PATH:/home/felix/.caveman/cli/bin"
-
-. "$HOME/.local/bin/env"
-
-
-# Added by Antigravity CLI installer
-export PATH="/home/felix/.local/bin:$PATH"
+# bun completions (optional)
+[[ ! -s "$BUN_INSTALL/_bun" ]] || source "$BUN_INSTALL/_bun"

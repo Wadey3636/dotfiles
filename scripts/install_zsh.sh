@@ -6,7 +6,15 @@ if (( EUID == 0 )); then
     exit 1
 fi
 
-sudo pacman -S --needed zsh zoxide curl
+if (( $# > 1 )); then
+    printf 'Too many arguments.\n' >&2
+    exit 2
+fi
+case "${1:-}" in
+    '') sudo pacman -Syu --needed zsh zoxide curl ;;
+    --skip-packages) ;; # Only for callers that already installed prerequisites.
+    *) printf 'Usage: bash install_zsh.sh [--skip-packages]\n' >&2; exit 2 ;;
+esac
 zsh_path=$(command -v zsh)
 username=$(id -un)
 passwd_entry=$(getent passwd "$username")

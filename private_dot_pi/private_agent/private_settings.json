@@ -1,0 +1,16 @@
+{
+  "theme": "noctalia",
+  "packages": [
+    "npm:pi-lmstudio",
+    "npm:billion-context",
+    "npm:pi-subagents",
+    "npm:pi-web-access",
+    "npm:pi-mcp-adapter",
+    "npm:@juicesharp/rpiv-ask-user-question"
+  ],
+  "extensions": [
+    "-builtin:mcp"
+  ],
+  "defaultProvider": "openai",
+  "defaultModel": "gpt-6.1-sol"
+}

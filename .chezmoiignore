@@ -4,3 +4,25 @@ README.md
 LICENSE
 tests
 tests/**
+# Never manage Pi credentials or runtime state, even after an accidental add.
+.pi/agent/auth.json
+.pi/agent/mcp-auth.json
+.pi/agent/models-store.json
+.pi/agent/trust.json
+.pi/agent/device.json
+.pi/agent/*cache*
+.pi/agent/*last-seen*
+.pi/agent/*onboarding*
+.pi/agent/crashes.json
+.pi/agent/unused_models.json
+.pi/agent/sessions/**
+.pi/agent/backups/**
+.pi/agent/missions/**
+.pi/agent/install/**
+.pi/agent/npm/**
+.pi/agent/bin/**
+.pi/agent/tmp/**
+.pi/agent/pi-subagents/**
+.pi/agent/pi-web-access/**
+.pi/**/*.log
+.pi/package-lock.json

@@ -1,0 +1,11 @@
+# Pi is allowlisted: never commit the whole live ~/.pi directory.
+/private_dot_pi/*
+!/private_dot_pi/private_agent/
+/private_dot_pi/private_agent/*
+!/private_dot_pi/private_agent/private_settings.json
+!/private_dot_pi/private_agent/private_models.json
+!/private_dot_pi/private_agent/private_mcp.json.tmpl
+!/private_dot_pi/private_agent/private_themes/
+!/private_dot_pi/private_agent/private_skills/
+# Also block accidental non-private copies of Pi's directory.
+/dot_pi/

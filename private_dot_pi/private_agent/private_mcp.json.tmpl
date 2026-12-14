@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "figcraft": {
+      "command": {{ joinPath .chezmoi.homeDir ".local/bin/figcraft-cli" | toJson }},
+      "args": ["mcp", "--attach", "7979"],
+      "description": "Edit and inspect native designs live in FigCraft. Start figcraft-ai first; files are confined to ~/Documents/FigCraft."
+    },
+    "planner": {
+      "command": {{ joinPath .chezmoi.homeDir "Projects/planner/target/release/planner" | toJson }},
+      "args": ["mcp"],
+      "description": "Read Planner recipes and calendar; propose schedules and recipe imports for review in the native app. Requires Agent access enabled in Planner."
+    }
+  }
+}

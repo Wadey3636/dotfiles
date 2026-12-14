@@ -7,13 +7,36 @@ if (( EUID == 0 )); then
     exit 1
 fi
 
-if command -v paru >/dev/null 2>&1; then
-    printf 'paru is already installed.\n'
-    exit 0
+skip_packages=false
+case "${1:-}" in
+    '') ;;
+    --skip-packages) skip_packages=true ;;
+    *) printf 'Usage: bash install_paru.sh [--skip-packages]\n' >&2; exit 2 ;;
+esac
+if (( $# > 1 )); then
+    printf 'Too many arguments.\n' >&2
+    exit 2
 fi
 
-sudo pacman -S --needed git base-devel rustup
+# An executable can exist but fail to load after a libalpm/pacman upgrade.
+if command -v paru >/dev/null 2>&1; then
+    if paru --version >/dev/null 2>&1; then
+        printf 'paru is already installed and runnable.\n'
+        exit 0
+    fi
+    printf 'Existing paru is not runnable; rebuilding against the current system.\n' >&2
+fi
+
+# The bootstrap already upgraded these packages. Standalone use must also avoid
+# a partial Arch upgrade when installing build dependencies.
+if [[ "$skip_packages" != true ]]; then
+    sudo pacman -Syu --needed git base-devel rustup
+fi
+export RUSTUP_TOOLCHAIN=stable
 rustup toolchain install stable --profile minimal
+if ! rustup default >/dev/null 2>&1; then
+    rustup default stable
+fi
 
 build_dir=$(mktemp -d "${TMPDIR:-/tmp}/dotfiles-paru.XXXXXXXX")
 cleanup() {
@@ -27,10 +50,13 @@ trap 'exit 143' TERM
 git clone -- https://aur.archlinux.org/paru.git "$build_dir/paru"
 (
     cd -- "$build_dir/paru"
-    # Keep makepkg's review/confirmation prompts. No global default-toolchain change.
-    RUSTUP_TOOLCHAIN=stable makepkg -si
+    # Keep dependency/installation confirmation prompts. Review the upstream
+    # PKGBUILD before invoking this helper; makepkg itself is not a review UI.
+    makepkg -si
 )
-command -v paru >/dev/null 2>&1 || {
-    printf 'The build finished but paru is not on PATH. Check the package installation.\n' >&2
+# Forget any cached executable location before checking the installed package.
+hash -r
+if ! command -v paru >/dev/null 2>&1 || ! paru --version >/dev/null 2>&1; then
+    printf 'The build finished but paru is missing or cannot run. Check PATH and shared-library errors from paru --version.\n' >&2
     exit 1
-}
+fi

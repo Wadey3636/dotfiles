@@ -1,0 +1,71 @@
+{
+  "providers": {
+    "lmstudio": {
+      "baseUrl": "http://localhost:1234/v1",
+      "api": "openai-completions",
+      "apiKey": "not-needed",
+      "models": [
+        {
+          "id": "gemma4-26b-a4b-qat-uncensored-hauhaucs-balanced-mtp",
+          "name": "Gemma4 26B A4B QAT Uncensored HauhauCS Balanced",
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 65536
+        },
+        {
+          "id": "qwen3.5-9b-the-defiant-fable-uncensored-heretic-neo-imatrix-max-mtp",
+          "name": "Qwen3.5 9B The Defiant Fable Uncnr Heretic NEO MAX",
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 65536
+        },
+        {
+          "id": "ornith-1.5-9b-uncensored",
+          "name": "Ornith 1.5 9B Uncensored",
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 32768
+        },
+        {
+          "id": "huihui-qwen3.8-27b-abliterated",
+          "name": "Huihui Qwen3.8 27B Abliterated UD DW",
+          "input": [
+            "text",
+            "image"
+          ],
+          "contextWindow": 32768
+        },
+        {
+          "id": "granite-4.2-8b",
+          "name": "Granite 4.2 8B",
+          "input": [
+            "text"
+          ],
+          "contextWindow": 32768
+        }
+      ]
+    },
+    "llama-swap": {
+      "baseUrl": "http://localhost:8080/v1",
+      "api": "openai-completions",
+      "apiKey": "not-needed",
+      "models": [
+        {
+          "id": "Ternary-Bonsai-27B"
+        },
+        {
+          "id": "Granite-4.2-8B"
+        },
+        {
+          "id": "Ternary-Bonsai-27B-Uncensored-Heritic-v2"
+        }
+      ]
+    }
+  }
+}

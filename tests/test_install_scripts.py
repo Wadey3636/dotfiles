@@ -86,8 +86,33 @@ elif name == "makepkg":
         die(13)
     if os.environ.get("RUSTUP_TOOLCHAIN") != "stable":
         die(91)
-    (root / "bin/paru").symlink_to(root / "bin/fake")
+    if not os.environ.get("MISSING_PARU_AFTER_BUILD"):
+        (root / "bin/paru").unlink(missing_ok=True)
+        (root / "bin/paru").symlink_to(root / "bin/fake")
+        (root / "paru-rebuilt").touch()
+elif name == "paru":
+    if os.environ.get("BROKEN_PARU") and not (root / "paru-rebuilt").exists():
+        die(127)
+    if args != ["--version"] and os.environ.get("CHECK_AUR_TOOLCHAIN"):
+        if os.environ.get("RUSTUP_TOOLCHAIN") != "stable":
+            die(92)
+    if args != ["--version"] and os.environ.get("FAIL_AUR"):
+        die(14)
+    die(int(os.environ.get("FAIL_PARU", "0")))
+elif name == "curl":
+    if os.environ.get("FAIL_CURL"):
+        die(22)
+    if os.environ.get("FAIL_PI_INSTALL"):
+        print("exit 17")
+    elif not os.environ.get("MISSING_PI_AFTER_INSTALL"):
+        print('mkdir -p "$HOME/.pi/agent/bin"')
+        print("printf '%s\\n' '#!/bin/sh' 'exit \"${FAIL_PI_VERSION:-0}\"' > \"$HOME/.pi/agent/bin/pi\"")
+        print('chmod +x "$HOME/.pi/agent/bin/pi"')
+elif name == "pi":
+    die(int(os.environ.get("FAIL_PI_VERSION", "0")))
 elif name == "rustup":
+    if args == ["default"] and os.environ.get("NO_RUST_DEFAULT"):
+        die(1)
     die(int(os.environ.get("FAIL_RUSTUP", "0")))
 elif name == "getent":
     print("tester:x:1000:1000::" + os.environ["HOME"] + ":" + os.environ.get("LOGIN_SHELL", "/bin/bash"))
@@ -124,9 +149,9 @@ class InstallerTests(unittest.TestCase):
         fake = self.bin / "fake"
         fake.write_text(f"#!{sys.executable}\n" + FAKE)
         fake.chmod(0o755)
-        for cmd in ("sudo", "git", "makepkg", "rustup", "getent", "id", "gsettings", "systemctl", "chsh", "zsh", "paru"):
+        for cmd in ("sudo", "git", "makepkg", "rustup", "getent", "id", "gsettings", "systemctl", "chsh", "zsh", "paru", "curl"):
             (self.bin / cmd).symlink_to(fake)
-        for cmd in ("bash", "mkdir", "mktemp", "rm", "dirname", "cmp", "install", "ln", "grep"):
+        for cmd in ("bash", "sh", "chmod", "mkdir", "mktemp", "rm", "dirname", "cmp", "install", "ln", "grep"):
             path = shutil.which(cmd)
             self.assertIsNotNone(path, cmd)
             (self.bin / cmd).symlink_to(path)
@@ -144,7 +169,9 @@ class InstallerTests(unittest.TestCase):
 
     def bootstrap(self, **overrides):
         # Render the actual chezmoi template using its real sourceDir value.
-        rendered = subprocess.run([shutil.which("chezmoi"), "execute-template", "--file",
+        rendered = subprocess.run([shutil.which("chezmoi"), "--config", "/dev/null",
+                                   "--config-format", "toml", "--source", str(ROOT),
+                                   "execute-template", "--file",
                                    str(ROOT / "run_once_installs.sh.tmpl")],
                                   capture_output=True, text=True, check=True, timeout=15)
         script = self.root / "bootstrap.sh"
@@ -199,7 +226,7 @@ class InstallerTests(unittest.TestCase):
 
     def test_paru_existing_does_not_build(self):
         self.assert_success(self.run_script("scripts/install_paru.sh"))
-        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.calls(), [["paru", "--version"]])
 
     def test_paru_build_uses_temporary_directory_and_cleans_up(self):
         (self.bin / "paru").unlink()
@@ -225,6 +252,81 @@ class InstallerTests(unittest.TestCase):
         result = self.run_script("scripts/install_paru.sh", FAIL_MAKEPKG="yes")
         self.assertEqual(result.returncode, 13)
         self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_bootstrap_exports_toolchain_to_later_aur_builds(self):
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes",
+                                           CHECK_AUR_TOOLCHAIN="yes", NO_RUST_DEFAULT="yes"))
+        self.assertIn(["rustup", "default", "stable"], self.calls())
+        transactions = [c for c in self.calls() if c[:2] == ["sudo", "pacman"]]
+        self.assertEqual(len(transactions), 1)
+        for package in ("mate-polkit", "playerctl", "wireplumber", "gcr-4",
+                        "nautilus", "github-cli", "steam", "obsidian"):
+            self.assertIn(package, transactions[0])
+        aur = [c for c in self.calls() if c[:3] == ["paru", "-S", "--needed"]]
+        self.assertEqual(len(aur), 1)
+        self.assertIn("r2modman-bin", aur[0])
+
+    def test_bootstrap_preserves_existing_rust_default(self):
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes"))
+        self.assertNotIn(["rustup", "default", "stable"], self.calls())
+
+    def test_bootstrap_with_missing_paru(self):
+        (self.bin / "paru").unlink()
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes", CHECK_AUR_TOOLCHAIN="yes"))
+        self.assertIn(["makepkg", "-si"], self.calls())
+        self.assertTrue(any(c[:3] == ["paru", "-S", "--needed"] for c in self.calls()))
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_bootstrap_stops_when_aur_install_fails(self):
+        result = self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes", FAIL_AUR="yes")
+        self.assertEqual(result.returncode, 14)
+        self.assertFalse((self.home / ".tmux").exists())
+
+    def test_paru_broken_binary_is_rebuilt(self):
+        self.assert_success(self.run_script("scripts/install_paru.sh", BROKEN_PARU="yes"))
+        self.assertIn(["makepkg", "-si"], self.calls())
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_paru_requires_runnable_binary_after_build(self):
+        (self.bin / "paru").unlink()
+        result = self.run_script("scripts/install_paru.sh", MISSING_PARU_AFTER_BUILD="yes")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("missing or cannot run", result.stderr)
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_paru_standalone_upgrades_and_initializes_fresh_rustup(self):
+        (self.bin / "paru").unlink()
+        self.assert_success(self.run_script("scripts/install_paru.sh", NO_RUST_DEFAULT="yes"))
+        self.assertIn(["sudo", "pacman", "-Syu", "--needed", "git", "base-devel", "rustup"], self.calls())
+        self.assertIn(["rustup", "default", "stable"], self.calls())
+
+    def test_helpers_reject_bad_arguments_before_changes(self):
+        for helper in ("install_paru.sh", "install_zsh.sh"):
+            for args in (("--typo",), ("--skip-packages", "extra")):
+                result = self.run_script("scripts/" + helper, *args)
+                self.assertEqual(result.returncode, 2)
+        self.assertEqual(self.calls(), [])
+
+    def test_bootstrap_installs_pi_and_finds_new_launcher(self):
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes"))
+        self.assertIn(["curl", "-fsSL", "https://pi.dev/install.sh"], self.calls())
+        self.assertTrue((self.home / ".pi/agent/bin/pi").is_file())
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes"))
+        self.assertEqual(self.calls().count(["curl", "-fsSL", "https://pi.dev/install.sh"]), 1)
+
+    def test_bootstrap_keeps_existing_pi(self):
+        (self.bin / "pi").symlink_to(self.bin / "fake")
+        self.assert_success(self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes"))
+        self.assertIn(["pi", "--version"], self.calls())
+        self.assertFalse(any(c[0] == "curl" for c in self.calls()))
+
+    def test_bootstrap_stops_on_pi_download_install_or_validation_failure(self):
+        for setting, code in (("FAIL_CURL", 22), ("FAIL_PI_INSTALL", 17),
+                              ("MISSING_PI_AFTER_INSTALL", 127), ("FAIL_PI_VERSION", 8)):
+            with self.subTest(setting=setting):
+                result = self.bootstrap(DOTFILES_BOOTSTRAP_CONFIRM="yes", **{setting: str(code)})
+                self.assertEqual(result.returncode, code, result.stderr)
+                self.assertFalse((self.home / ".tmux").exists())
 
     def test_zsh_checks_account_setting_not_inherited_shell(self):
         self.assert_success(self.run_script("scripts/install_zsh.sh", LOGIN_SHELL="/usr/bin/zsh", SHELL="/bin/bash", DOTFILES_CHANGE_SHELL="yes"))
@@ -321,6 +423,42 @@ class InstallerTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(target.read_text(), "user edits")
         self.assertFalse((target.parent.parent / "planner.toml").exists())
+
+
+@unittest.skipUnless(shutil.which("zsh"), "Zsh is needed for shell-startup tests")
+class ShellStartupTests(unittest.TestCase):
+    def test_fresh_home_optional_tools_and_paths(self):
+        with tempfile.TemporaryDirectory(prefix="dotfiles-zsh-") as temp:
+            home = Path(temp) / "home with spaces"
+            home.mkdir()
+            # An unavailable/partial plugin checkout must not produce a cascade
+            # of 'command not found' errors or trigger network activity.
+            (home / ".local/share/zinit/zinit.git").mkdir(parents=True)
+            bin_dir = Path(temp) / "bin"
+            bin_dir.mkdir()
+            for command in ("mkdir", "mv"):
+                (bin_dir / command).symlink_to(shutil.which(command))
+            local_bin = home / ".local/bin"
+            local_bin.mkdir()
+            fastfetch = local_bin / "fastfetch"
+            fastfetch.write_text("#!/bin/sh\nprintf 'LOCAL_FASTFETCH\\n'\n")
+            fastfetch.chmod(0o755)
+            result = subprocess.run(
+                [shutil.which("zsh"), "-dfc",
+                 'source "$1"; source "$1"; print -r -- "PATH_RESULT=$PATH"',
+                 "test", str(ROOT / "dot_zshrc")],
+                env={"HOME": str(home), "PATH": str(bin_dir), "TERM": "dumb",
+                     "XDG_DATA_HOME": str(home / ".local/share"),
+                     "XDG_CACHE_HOME": str(home / ".cache")},
+                cwd=home, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(result.stderr, "")
+            self.assertEqual(result.stdout.count("LOCAL_FASTFETCH"), 2)
+            path = result.stdout.split("PATH_RESULT=", 1)[1].strip().split(":")
+            self.assertEqual(len(path), len(set(path)))
+            self.assertIn(str(home / ".cargo/bin"), path)
+            self.assertIn(str(home / ".pi/agent/bin"), path)
+            self.assertFalse(any(p.startswith(("/home/felix/", "/home/wadey/")) for p in path))
 
 
 if __name__ == "__main__":

@@ -34,16 +34,32 @@ sudo pacman -Syu --needed \
     git base-devel rustup zsh zoxide curl unzip niri \
     ttf-jetbrains-mono-nerd kitty seahorse xwayland-satellite fzf btop \
     fastfetch ripgrep tmux adw-gtk-theme papirus-icon-theme neovim wl-clipboard \
-    yazi jq poppler fd resvg imagemagick tree-sitter-cli gnome-keyring noctalia
+    yazi jq poppler fd resvg imagemagick tree-sitter-cli gnome-keyring noctalia \
+    playerctl wireplumber mate-polkit gcr-4 nautilus github-cli steam obsidian
 
+# Keep the same toolchain for paru AND every subsequent AUR build. Installing
+# a toolchain alone does not configure a fresh Rustup installation's default.
+export RUSTUP_TOOLCHAIN=stable
 rustup toolchain install stable --profile minimal
+if ! rustup default >/dev/null 2>&1; then
+    rustup default stable
+fi
 rustup component add --toolchain stable rust-analyzer
-bash "$scripts_dir/install_paru.sh"
-bash "$scripts_dir/install_zsh.sh"
+bash "$scripts_dir/install_paru.sh" --skip-packages
+bash "$scripts_dir/install_zsh.sh" --skip-packages
 
 # AUR PKGBUILDs execute code as your user. Keep paru's review/confirmation prompts.
 # Do not remove existing applications or replace core GTK libraries automatically.
-paru -S --needed vesktop 1password spicetify zen-browser-bin spotify
+paru -S --needed vesktop 1password spicetify zen-browser-bin spotify r2modman-bin
+
+# Make user-local launchers visible immediately, without requiring a new shell.
+export PATH="$HOME/.pi/agent/bin:$HOME/.local/bin:$PATH"
+if ! command -v pi >/dev/null 2>&1; then
+    # Explicitly requested upstream installer; pipefail propagates curl failures.
+    curl -fsSL https://pi.dev/install.sh | sh
+    hash -r
+fi
+pi --version
 
 if [[ -n ${DBUS_SESSION_BUS_ADDRESS:-} ]]; then
     schemas=$(gsettings list-schemas)
